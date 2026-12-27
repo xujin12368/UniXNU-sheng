@@ -42,13 +42,26 @@ def main():
         target.chmod(0o644)
 
 
+def add_timezone(mount, zone):
+    """Point the seeded Data volume's localtime links at the chosen zone."""
+    for rel in ('private/etc/localtime', 'private/var/db/timezone/localtime'):
+        target = mount / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink() or target.exists():
+            target.unlink()
+        target.symlink_to('/var/db/timezone/zoneinfo/' + zone)
+        os.lchown(target, 0, 0)
+
+
 '''
     text = text.replace(anchor2, helper + anchor2, 1)
     anchor3 = "            if args.keyboard_type:\n                add_keyboard_types(scratch, args.keyboard_type)\n"
     assert anchor3 in text, 'keyboard call anchor missing'
     text = text.replace(anchor3, anchor3 +
                         "            if args.language:\n"
-                        "                add_language(scratch, args.language, args.locale, args.user.split(':', 1)[0] if args.user else None)\n", 1)
+                        "                add_language(scratch, args.language, args.locale, args.user.split(':', 1)[0] if args.user else None)\n"
+                        "            if args.language:\n"
+                        "                add_timezone(scratch, 'Asia/Shanghai')\n", 1)
     path.write_text(text)
     print('seed tool language support added')
 
