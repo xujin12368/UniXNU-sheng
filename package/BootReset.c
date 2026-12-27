@@ -42,6 +42,7 @@ static uint64_t psci(uint64_t fid, uint64_t a1) {
 #if defined(XNU_TARGET_OS_OSX) && XNU_TARGET_OS_OSX
 static int platform_off_available, platform_reset_available;
 static void boot_reset_clear_bootloader(void);
+void boot_reset_watchdog_stop(void);
 static int platform_power_invoke(uint32_t fid) {
   const int64_t status = (int64_t)psci(fid, 0);
   // A completed PSCI transition never returns to this kernel.
@@ -51,6 +52,13 @@ static int platform_power_invoke(uint32_t fid) {
 static int platform_halt_restart(unsigned type) {
   IOLog("[power] platform request %u off=%d reset=%d\n", type,
         platform_off_available, platform_reset_available);
+  if (type == kPEHaltCPU || type == kPEUPSDelayHaltCPU) {
+    // A power-off must not be turned into a reset by the inherited Gunyah watchdog:
+    // disarm it and stop the ping thread before PSCI SYSTEM_OFF (its next bite can be
+    // only seconds away once the kernel stops scheduling the ping thread).
+    (void)smc2(BR_WDT_CONTROL, BR_WDT_DISABLE, 0, NULL);
+    boot_reset_watchdog_stop();
+  }
   if (type == kPERestartCPU || type == kPEHaltCPU) {
     boot_reset_clear_bootloader();
   }
@@ -60,11 +68,10 @@ static int platform_halt_restart(unsigned type) {
 void boot_reset_install_platform(void) {
   platform_off_available = (int32_t)psci(PsciFeatures, BootPowerOff) >= 0;
   platform_reset_available = (int32_t)psci(PsciFeatures, BootPowerReset) >= 0;
-  int (*expected)(unsigned) = NULL;
-  const int installed = __atomic_compare_exchange_n(&PE_halt_restart, &expected,
-      platform_halt_restart, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+  int (*previous)(unsigned) = __atomic_exchange_n(&PE_halt_restart, platform_halt_restart, __ATOMIC_ACQ_REL);
   IOLog("[power] platform handler %s off=%d reset=%d\n",
-        installed ? "installed" : "retained", platform_off_available, platform_reset_available);
+        previous == NULL ? "installed" : previous == platform_halt_restart ? "retained" : "replaced",
+        platform_off_available, platform_reset_available);
 }
 #endif
 
