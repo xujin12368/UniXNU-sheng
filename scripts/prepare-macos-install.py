@@ -42,8 +42,10 @@ def main():
         subprocess.run(['sudo', sys.executable, str(ROOT / 'scripts/make-macos-data-seed.py'),
                         str(source.disk_image('OS')), str(seed), '--gib',
                         str(ctx.board['payload']['runtime']['data_gib']), '--skip-setup',
+                        '--keyboard-type', '163-5593-0=40',
+                        '--language', 'zh-Hans-CN,en-US', '--locale', 'zh_CN',
                         '--user-stdin', '--auto-login'],
-                       input=json.dumps({'name': 'unixnu', 'password': password}).encode(), check=True)
+                       input=json.dumps({'name': 'xunigel', 'password': password}).encode(), check=True)
         subprocess.run(['sudo', 'chown', str(os.getuid()), str(seed)], check=True)
     policies = ctx.work / 'policies'
     shipped_policies = ctx.device / 'scripts/policies' / ctx.work.parent.name
