@@ -205,8 +205,11 @@ jobs:
             device/drivers/Ath12kWifi/deps
             device/.cache/firmware
 
-      - name: Drop the cached macOS Data seed (rebuilt with the new data size)
-        run: rm -f "${{ steps.refs.outputs.work_dir }}/runtime/data.dbr"
+      - name: Use the v1.0.2 Data seed (keeps the existing installation's data)
+        run: |
+          mkdir -p "${{ steps.refs.outputs.work_dir }}/runtime"
+          cp device/seed/data.dbr "${{ steps.refs.outputs.work_dir }}/runtime/data.dbr"
+          sha256sum device/seed/data.dbr "${{ steps.refs.outputs.work_dir }}/runtime/data.dbr"
 
       - name: Install build tools
         run: |
