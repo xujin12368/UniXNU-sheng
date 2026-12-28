@@ -43,10 +43,17 @@ static uint64_t psci(uint64_t fid, uint64_t a1) {
 static int platform_off_available, platform_reset_available;
 static void boot_reset_clear_bootloader(void);
 void boot_reset_watchdog_stop(void);
+extern void boot_log_flush_now(void) __attribute__((weak_import));
+static void platform_log_flush(void) {
+  // The shutdown path runs right before a firmware transition: persist the last IOLog lines
+  // to the UFS diagnostic log now, so the next boot can read them through kern.unixnu_prev_log.
+  if (&boot_log_flush_now) boot_log_flush_now();
+}
 static int platform_power_invoke(uint32_t fid) {
   const int64_t status = (int64_t)psci(fid, 0);
   // A completed PSCI transition never returns to this kernel.
   IOLog("[power] PSCI %x returned %lld\n", fid, (long long)status);
+  platform_log_flush();
   return -1;
 }
 static int platform_halt_restart(unsigned type) {
@@ -56,12 +63,14 @@ static int platform_halt_restart(unsigned type) {
     // A power-off must not be turned into a reset by the inherited Gunyah watchdog:
     // disarm it and stop the ping thread before PSCI SYSTEM_OFF (its next bite can be
     // only seconds away once the kernel stops scheduling the ping thread).
-    (void)smc2(BR_WDT_CONTROL, BR_WDT_DISABLE, 0, NULL);
+    const int32_t wdt = (int32_t)smc2(BR_WDT_CONTROL, BR_WDT_DISABLE, 0, NULL);
     boot_reset_watchdog_stop();
+    IOLog("[power] watchdog disable returned %d\n", wdt);
   }
   if (type == kPERestartCPU || type == kPEHaltCPU) {
     boot_reset_clear_bootloader();
   }
+  platform_log_flush();
   return boot_power_dispatch(type, platform_off_available, platform_reset_available,
                              platform_power_invoke);
 }
