@@ -155,7 +155,7 @@ jobs:
       - name: Apply NativeMetal PR #110 backport (vertex float-input conversion)
         run: |
           set -euo pipefail
-          git -C NativeMetal apply -v "$GITHUB_WORKSPACE/patches/nativemetal-pr110-vertex-input.patch"
+          git -C NativeMetal apply -v "$GITHUB_WORKSPACE/device/patches/nativemetal-pr110-vertex-input.patch"
           git -C NativeMetal --no-pager diff --stat
       - name: Check out firmware sources
         uses: actions/checkout@v4
