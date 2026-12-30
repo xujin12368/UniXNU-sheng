@@ -58,7 +58,7 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: 1
       GITHUB_TOKEN: ${{ github.token }}
       UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
-      UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
+      UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD || 'password' }}
     steps:
       - name: Check out device sources
         uses: actions/checkout@v4
@@ -159,6 +159,16 @@ jobs:
           ref: ${{ steps.refs.outputs.uefi_ref }}
           path: uefi-sheng
           submodules: false
+      - name: Add the EFI decompress provider to the firmware
+        run: |
+          set -euo pipefail
+          dst=uefi-sheng/Platforms/Xiaomi/shengPkg/Drivers/UniXNUDecompressDxe
+          mkdir -p "$dst"
+          cp device/scripts/firmware/UniXNUDecompressDxe/UniXNUDecompressDxe.inf "$dst/"
+          cp device/scripts/firmware/UniXNUDecompressDxe/UniXNUDecompressDxe.c "$dst/"
+          python3 device/scripts/firmware/add-uefi-decompress.py uefi-sheng/Platforms/Xiaomi/shengPkg
+          git -C uefi-sheng status --short
+          git -C uefi-sheng diff -- Platforms/Xiaomi/shengPkg/Include/DXE.inc Platforms/Xiaomi/shengPkg/Include/APRIORI.inc Platforms/Xiaomi/shengPkg/sheng.dsc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
@@ -194,6 +204,9 @@ jobs:
             ${{ steps.refs.outputs.work_dir }}/runtime/data.dbr
             device/drivers/Ath12kWifi/deps
             device/.cache/firmware
+
+      - name: Drop the cached macOS Data seed (rebuilt with the new data size)
+        run: rm -f "${{ steps.refs.outputs.work_dir }}/runtime/data.dbr"
 
       - name: Install build tools
         run: |
@@ -259,6 +272,9 @@ jobs:
             ${{ steps.refs.outputs.work_dir }}/tree/.cache/xnu-work
             ${{ steps.refs.outputs.work_dir }}/tree/.cache/fakeroot
             ${{ steps.refs.outputs.work_dir }}/tree/build/xnu
+
+      - name: Teach the seed tool the language preference
+        run: python3 device/scripts/patch-seed-language.py UniXNU/scripts/make-macos-data-seed.py
 
       - name: Prepare installation
         working-directory: UniXNU

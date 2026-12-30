@@ -9,10 +9,14 @@ enum { BootPowerOff = 0x84000008u, BootPowerReset = 0x84000009u };
  * only after XNU has synchronized filesystems and completed driver shutdown. */
 static int boot_power_dispatch(unsigned type, int off_available, int reset_available,
                                int (*invoke)(uint32_t)) {
+  (void)off_available;
   switch (type) {
     case kPEHaltCPU:
     case kPEUPSDelayHaltCPU:
-      return off_available ? invoke(BootPowerOff) : -1;
+      // PSCI FEATURES can report SYSTEM_OFF unsupported on this firmware even though the call itself works;
+      // always attempt it so a clean shutdown reaches the firmware instead of falling back to a halt that the
+      // watchdog turns into a reset.
+      return invoke(BootPowerOff);
     case kPERestartCPU:
     case kPEPanicRestartCPU:
     case kPEPanicRestartCPUNoCallouts:

@@ -41,6 +41,8 @@ static uint64_t psci(uint64_t fid, uint64_t a1) {
 
 #if defined(XNU_TARGET_OS_OSX) && XNU_TARGET_OS_OSX
 static int platform_off_available, platform_reset_available;
+static void boot_reset_clear_bootloader(void);
+void boot_reset_watchdog_stop(void);
 static int platform_power_invoke(uint32_t fid) {
   const int64_t status = (int64_t)psci(fid, 0);
   // A completed PSCI transition never returns to this kernel.
@@ -50,17 +52,26 @@ static int platform_power_invoke(uint32_t fid) {
 static int platform_halt_restart(unsigned type) {
   IOLog("[power] platform request %u off=%d reset=%d\n", type,
         platform_off_available, platform_reset_available);
+  if (type == kPEHaltCPU || type == kPEUPSDelayHaltCPU) {
+    // A power-off must not be turned into a reset by the inherited Gunyah watchdog:
+    // disarm it and stop the ping thread before PSCI SYSTEM_OFF (its next bite can be
+    // only seconds away once the kernel stops scheduling the ping thread).
+    (void)smc2(BR_WDT_CONTROL, BR_WDT_DISABLE, 0, NULL);
+    boot_reset_watchdog_stop();
+  }
+  if (type == kPERestartCPU || type == kPEHaltCPU) {
+    boot_reset_clear_bootloader();
+  }
   return boot_power_dispatch(type, platform_off_available, platform_reset_available,
                              platform_power_invoke);
 }
 void boot_reset_install_platform(void) {
   platform_off_available = (int32_t)psci(PsciFeatures, BootPowerOff) >= 0;
   platform_reset_available = (int32_t)psci(PsciFeatures, BootPowerReset) >= 0;
-  int (*expected)(unsigned) = NULL;
-  const int installed = __atomic_compare_exchange_n(&PE_halt_restart, &expected,
-      platform_halt_restart, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+  int (*previous)(unsigned) = __atomic_exchange_n(&PE_halt_restart, platform_halt_restart, __ATOMIC_ACQ_REL);
   IOLog("[power] platform handler %s off=%d reset=%d\n",
-        installed ? "installed" : "retained", platform_off_available, platform_reset_available);
+        previous == NULL ? "installed" : previous == platform_halt_restart ? "retained" : "replaced",
+        platform_off_available, platform_reset_available);
 }
 #endif
 
@@ -128,6 +139,17 @@ int boot_reset_probe(char *text, unsigned cap) {
   return writable ? 0 : 1;
 }
 
+// Persistent single-page SPMI write channel for lock-free reboot-reason clear on clean restart/shutdown.
+static volatile uint32_t *saved_sdam_chn;
+static uint8_t saved_normal_cell;
+
+static void boot_reset_clear_bootloader(void) {
+  if (!saved_sdam_chn) return;
+  saved_sdam_chn[BR_WDATA0 / 4] = saved_normal_cell;
+  saved_sdam_chn[BR_CMD / 4] = br_cmd(BR_OP_EXT_WRITEL, BR_REBOOT_CELL, 0);
+  (void)br_wait(saved_sdam_chn);
+}
+
 // Writes "bootloader" into the reboot-reason cell and verifies it, without restarting. Done once early in an unattended run, it sends every
 // later restart to fastboot: the timed one below, a watchdog bite, or a long press of the power key.
 int boot_reset_mark_bootloader(char *text, unsigned cap) {
@@ -137,6 +159,11 @@ int boot_reset_mark_bootloader(char *text, unsigned cap) {
   if (rc) {snprintf(text, cap, "mark refused: open=%d find=%d", rc, m.find); unmap_all(&m); return rc;}
   if (m.f.owner != m.a.ee) {snprintf(text, cap, "mark refused: apid %d is owned by EE %d", m.f.apid, m.f.owner); unmap_all(&m); return 5;}
   rc = br_set_bootloader(m.obs, m.chn, &m.a, m.f.apid, &before, &after);
+  if (!rc && !saved_sdam_chn) {
+    saved_normal_cell = (uint8_t)(before & ~BR_REBOOT_MASK);
+    saved_sdam_chn = (volatile uint32_t *)ml_io_map(
+        (vm_offset_t)(SpmiChnls + (uint64_t)BR_CHNL_APID_STRIDE * (uint64_t)m.f.apid), 0x1000);
+  }
   snprintf(text, cap, "mark: cell %02x -> %02x rc=%d", before, after, rc);
   unmap_all(&m);
   return rc ? 10 + rc : 0;

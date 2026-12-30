@@ -1,0 +1,37 @@
+## @file
+#  EFI_DECOMPRESS_PROTOCOL provider for the sheng firmware volume.
+#
+#  UniXNURamDiskDxe decodes the UNXNFAT1 payload (1 MiB chunks written by
+#  TianoCompress -e --uefi) through EFI_DECOMPRESS_PROTOCOL. The Mu-Silicium
+#  sheng firmware does not ship a provider, so this driver installs one on
+#  top of UefiDecompressLib.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = UniXNUDecompressDxe
+  FILE_GUID                      = 7E4C1A52-3B6D-4F0E-9C2A-58D1B6E4F3A7
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = UniXNUDecompressEntry
+
+[Sources]
+  UniXNUDecompressDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  UefiBootServicesTableLib
+  UefiDecompressLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiDecompressProtocolGuid     ## PRODUCES
+
+[Depex]
+  TRUE
