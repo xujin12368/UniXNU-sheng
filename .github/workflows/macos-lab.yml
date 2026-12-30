@@ -157,6 +157,11 @@ jobs:
           set -euo pipefail
           git -C NativeMetal apply -v "$GITHUB_WORKSPACE/device/patches/nativemetal-pr110-vertex-input.patch"
           git -C NativeMetal --no-pager diff --stat
+      - name: Apply ShengUfs unixnu partition patch (dual system)
+        run: |
+          set -euo pipefail
+          git -C device/drivers/ShengUfs apply -v "$GITHUB_WORKSPACE/device/patches/shengufs-unixnu.patch"
+          git -C device/drivers/ShengUfs --no-pager diff --stat
       - name: Check out firmware sources
         uses: actions/checkout@v4
         with:
