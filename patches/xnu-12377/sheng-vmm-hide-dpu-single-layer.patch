@@ -1,29 +1,24 @@
 diff --git a/bsd/kern/hvg_sysctl.c b/bsd/kern/hvg_sysctl.c
 --- a/bsd/kern/hvg_sysctl.c
 +++ b/bsd/kern/hvg_sysctl.c
-@@ -200,12 +200,21 @@
+@@ -200,10 +200,19 @@
  		if (state == 3) {
  			active_list = vmm_hide;
  		}
- 		if (active_list != NULL &&
--		    native_vmm_present_hidden_in_list(active_list, proc_best_name(req->p))) {
--			vmm_present = 0;
--			__atomic_fetch_add(&native_vmm_hide_hits, 1, __ATOMIC_RELAXED);
--		}
 +		/* sheng: dpu-layers=1 exemption. NativeLegacyDisplay single-layer mode
 +		 * (ShengDpu9Layers publishSingleLayerFallback) expects the virtualized
 +		 * single-layer swaps that WindowServer only submits while it reads
 +		 * kern.hv_vmm_present as 1, so keep WindowServer out of the hide list
 +		 * whenever the DPU runs one layer. */
-+			unsigned native_dpu_layers = 0;
-+			if (!(PE_parse_boot_argn("dpu-layers", &native_dpu_layers,
-+			    sizeof(native_dpu_layers)) && native_dpu_layers == 1u &&
-+			    strcmp(proc_best_name(req->p), "WindowServer") == 0)) {
-+				vmm_present = 0;
-+				__atomic_fetch_add(&native_vmm_hide_hits, 1, __ATOMIC_RELAXED);
-+			}
-+		}
++		unsigned native_dpu_layers = 0;
+ 		if (active_list != NULL &&
+-		    native_vmm_present_hidden_in_list(active_list, proc_best_name(req->p))) {
++		    !(PE_parse_boot_argn("dpu-layers", &native_dpu_layers,
++		        sizeof(native_dpu_layers)) && native_dpu_layers == 1u &&
++		        strcmp(proc_best_name(req->p), "WindowServer") == 0) &&
++		    native_vmm_present_hidden_in_list(active_list, proc_best_name(req->p))) {
+ 			vmm_present = 0;
+ 			__atomic_fetch_add(&native_vmm_hide_hits, 1, __ATOMIC_RELAXED);
+ 		}
  	}
  	return SYSCTL_OUT(req, &vmm_present, sizeof(vmm_present));
- }
- 
