@@ -36,6 +36,12 @@ def stage_frontend(gop: Path, display: Path, dest: Path) -> None:
         for name, expected in OUTPUTS.items():
             if hashlib.sha256((work / name).read_bytes()).hexdigest() != expected:
                 raise ValueError(f'Unexpected sheng display patch result for {name}')
+        stride = board / 'gop-single-layer-stride.patch'
+        if stride.is_file():
+            # #366 regression: the single-layer native swap must use the plane's own
+            # stride. Kept separate so the public GopFramebuffer pin stays untouched.
+            subprocess.run(['patch', '-f', '-s', '-F', '0', '-p1', '-i', stride],
+                           cwd=work, check=True, timeout=30)
         for name in INCLUDES:
             (work / name).write_bytes((board / name).read_bytes())
         for name in (*OUTPUTS, *INCLUDES):
