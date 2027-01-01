@@ -143,7 +143,13 @@
     }
     void publishSingleLayerFallback() {
         publishOneLayer();
-        removeProperty("IOMFBDisableFlip");
+        // sheng (#366 regression fix): keep IOMFBDisableFlip published in the
+        // single-layer fallback. GopFramebuffer #33 (ddd62f15) relies on it:
+        // WindowServer only submits the virtualized single-layer swaps that
+        // NativeLegacyDisplay::validateSwap() accepts (word(0x268)==0) while
+        // the property is present; removing it made dpu-layers=1 spam
+        // verify_swap failures at 120 Hz and hang on the login/desktop screen.
+        setProperty("IOMFBDisableFlip",kOSBooleanTrue);
         publishLayerFormats(false,false);
     }
     void publishMultiLayerProperties() {

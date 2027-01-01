@@ -172,6 +172,11 @@ jobs:
           set -euo pipefail
           git -C UniXNU/drivers/DarwinBoot apply -v "$GITHUB_WORKSPACE/device/patches/darwinboot-no-green.patch"
           git -C UniXNU/drivers/DarwinBoot --no-pager diff --stat
+      - name: Apply GopFramebuffer single-layer stride fix (#366 regression)
+        run: |
+          set -euo pipefail
+          git -C UniXNU/drivers/GopFramebuffer apply -v "$GITHUB_WORKSPACE/device/patches/gop-single-layer-stride-fix.patch"
+          git -C UniXNU/drivers/GopFramebuffer --no-pager diff --stat
       - name: Check out firmware sources
         uses: actions/checkout@v4
         with:

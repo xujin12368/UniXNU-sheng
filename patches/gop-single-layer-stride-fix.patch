@@ -1,0 +1,27 @@
+--- a/NativeLegacyDisplay.cpp
++++ b/NativeLegacyDisplay.cpp
+@@ -4939,7 +4939,7 @@
+         const bool half=nativeHalf(format,planes);
+         const uint32_t bpp=half?8u:4u;
+         uint64_t length=(uint64_t)width*height*4;
+-        uint64_t sourceStride=native_legacy_surface_stride(surface);
++        uint64_t sourceStride=nativeSurfaceStride(surface);
+         uint64_t allocation=native_legacy_surface_allocation(surface);
+         if(!memory || !memory->metaCast("IOMemoryDescriptor") ||
+            !nativeScanoutFormat(format,planes) ||
+@@ -5811,13 +5811,13 @@
+                        nativeScanoutFormat(format,planes) &&
+                        memory && memory->metaCast("IOMemoryDescriptor") &&
+                        native_legacy_surface_bounds_bpp(srcRect[0]+srcRect[2],srcRect[1]+srcRect[3],bpp,
+-                           native_legacy_surface_stride(surface),
++                           nativeSurfaceStride(surface),
+                            native_legacy_surface_allocation(surface),memory->getLength())) {
+                         reason=0;accepted=true;
+                         countFormat(nativeHalf(format,planes)?2:format==0x26424741?1:0);
+                     } else {
+                         if(!nativeScanoutFormat(format,planes)) {countFormat(3);native_legacy_formats[4]=format;}
+-                        native_legacy_surface_rejected(surfW,surfH,format,planes,native_legacy_surface_stride(surface),
++                        native_legacy_surface_rejected(surfW,surfH,format,planes,nativeSurfaceStride(surface),
+                             native_legacy_surface_allocation(surface),memory?memory->getLength():0);
+                     }
+                 }
